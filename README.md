@@ -38,12 +38,11 @@
 | `src/b_cnn/` | B | CNN 路线 |
 | `src/c_siftsvm/` | C | SIFT+SVM 路线 |
 | `src/d_eval/` | D | 评测器 `run_experiment`、汇总 `summarize()`、图表 |
-| `configs/` | B、C（由 `run_experiment` 落盘） | 每次运行的配置快照 |
+| `configs/` | B、C（调用前写入，`run_experiment` 只校验） | 每次运行的配置快照 |
 | `data/audit/` `data/splits/` `data/augmented/` | A | 审计报告、划分清单、增强训练集 |
 | `results/metrics/` | B、C（`run_experiment` 落盘） | 指标文件 |
-| `results/tables/` `results/figures/` | D（`summarize()`） | 主对比表、边界表、图表 |
+| `results/tables/` `results/figures/` | D（`summarize()`） | 主对比表、边界表、增强消融表、图表 |
 | `logs/` | B、C、A（自检） | 运行日志（只追加）、调参记录 |
-| `reports/`（已 .gitignore） | 每人自己 | 个人报告草稿，**不进仓库** |
 
 ## 原始数据（只读，不复制进项目）
 
