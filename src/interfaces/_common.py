@@ -8,8 +8,8 @@
 
 路径约定（docs/01 第 1 节）：DATA_ROOT 默认 = 项目目录的上一级（大作业/），
 用 Path(__file__).resolve().parents[3] 定位，不依赖当前工作目录；
-可用环境变量 FRUIT17_DATA_ROOT 覆盖（覆盖后 <DATA_ROOT>/题目17fruits 与
-<DATA_ROOT>/题目17_项目 的相对结构需保持不变）。
+可用环境变量 FRUIT17_DATA_ROOT 覆盖（覆盖后 <DATA_ROOT>/fruits 与
+<DATA_ROOT>/题目17_项目 的相对结构需保持不变；原始数据子目录见各模块的 RAW_SUBDIR）。
 """
 
 import os

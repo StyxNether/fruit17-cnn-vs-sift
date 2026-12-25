@@ -35,7 +35,7 @@ from .model_api import Classifier
 
 is_stub = True
 
-RAW_SUBDIR = "题目17fruits/fruits"
+RAW_SUBDIR = "fruits"
 STUB_N = 4            # 每个划分每类返回的原图张数（B、C 可改，或用 StubData(n=...)）
 STUB_FIXED_LABEL = 0  # StubModel.predict 的固定标签
 ROUTES = ("cnn", "siftsvm")
@@ -155,7 +155,9 @@ def label_names() -> list[str]:
 def load_split(split: SplitName, n_per_class: int | None = None) -> list[Sample]:
     """返回该划分的样本，顺序固定（按 relpath 排序）。不做任何增强。
     n_per_class=None → 用主划分 split_v1.csv；
-    n_per_class ∈ {30, 40, 50} → 用对应的 split_n{N}_v1.csv（仅训练集样本数不同，验证/测试集不变）。"""
+    n_per_class ∈ {30, 40, 50} → 用对应的 split_n{N}_v1.csv（n30 / n40 的验证集与测试集与主划分逐行相同；
+    n50 的验证集相同，测试集 = 主划分测试集去掉补入训练集的 50 张，见 docs/02 第 3.3 节）。
+    桩没有扫描清单：n_per_class 只做取值校验，不影响返回内容。"""
     return _DEFAULT_DATA.load_split(split, n_per_class)
 
 
