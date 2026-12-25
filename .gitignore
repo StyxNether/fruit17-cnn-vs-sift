@@ -7,3 +7,4 @@ venv/
 *.tmp
 Thumbs.db
 desktop.ini
+reports/
