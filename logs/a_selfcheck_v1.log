@@ -1,0 +1,13 @@
+[selfcheck] 2026-12-26T02:01:55+08:00 开始于 题目17_项目
+[selfcheck] 环境 Python 3.13.13 / numpy 2.5.1 / opencv 5.1.0 / torch 2.15.0+cpu / Pillow 12.3.0
+[selfcheck] ok   1/9 主划分三集合文件级无交集（train 200 / val 150 / test 96）
+[selfcheck] ok   2/9 每类训练数落在 30–50（本配置为 40）（apple 40 / banana 40 / grape 40 / orange 40 / pear 40）
+[selfcheck] ok   3/9 坏图数 = 0（原图 1306 张 / 增强图 2400 张，全部完整解码）
+[selfcheck] ok   4/9 重复图已处理且有记录（exact 2009 对 / near 580 对 / 295 组 / 剔除 860 张）
+[selfcheck]          主划分 446 行 = 原始 .jpg 1306 个 − 剔除 860 张；每组至多 1 张进入主划分且是文件名最小的一张；主划分内 SHA-256 两两不同
+[selfcheck] ok   5/9 增强只作用于训练集（val / test 共 246 张，全是原图且不在增强清单里；三份清单各 800 行、全部 train；load_train('both') 200 + 800 = 1000 张）
+[selfcheck] ok   6/9 同种子重复生成划分，结果完全一致（split_v1.csv、split_n30_v1.csv、split_n40_v1.csv、split_n50_v1.csv 与内存重算的结果逐字节相同；比较前已把 CRLF 归一化，全程未写盘）
+[selfcheck] ok   7/9 扫描清单（n30 / n40 的验证集、测试集与主划分逐行一致；n50 的验证集一致、测试集 46 = 96 − 50；n30 的 unused 50 行；split_n40_v1.csv 与 split_v1.csv 内容相同）
+[selfcheck] ok   8/9 桩与真实实现逐个同名比对签名（7 个函数的参数名、顺序、种类、默认值、注解、返回注解一致；Sample / SplitName / AugStrategy 是 _common 里的同一对象）
+[selfcheck] ok   9/9 评测器能用桩模型产出字段齐全的指标（两组 cnn/noaug/s101、siftsvm/aug/s202/geo：返回值与落盘 json 各 23 个字段且顺序一致；仓库 results/、configs/、logs/ 无新增文件）
+[selfcheck] 通过 9/9
