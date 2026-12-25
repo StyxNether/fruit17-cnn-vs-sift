@@ -45,9 +45,9 @@ def data_root() -> Path:
 
 
 def out_root() -> Path:
-    """桩 run_experiment 的输出根（其下为 results/、logs/、configs/）。
+    """run_experiment 的输出根（其下为 results/、logs/、configs/）；桩与真实实现都遵守。
 
-    默认 = 项目根；环境变量 FRUIT17_OUT_ROOT 可覆盖，**仅供自检**把桩产物写到临时目录，
+    默认 = 项目根；环境变量 FRUIT17_OUT_ROOT 可覆盖，**仅供自检**把产物写到临时目录，
     正式指标一律走默认路径。
     """
     override = os.environ.get(OUT_ROOT_ENV)

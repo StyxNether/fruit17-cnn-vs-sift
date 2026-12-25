@@ -1,11 +1,14 @@
 """评测接口（角色 D 实现真实逻辑）。
 
 冻结内容（docs/01 第 2.3 节）：三个函数签名。
-实现落点：本文件只放签名 + 桩 + 对真实实现的导入转发（签名不变）；真实实现写在 src/d_eval/。
+实现落点：本文件只放签名 + 桩 + 对真实实现的导入转发（签名不变）；
+run_experiment 与 build_model 的真实实现在 src/a_data/evaluator.py（A），
+summarize 的真实实现在 src/d_eval/（D）。
 
-当前状态：阶段 0 —— 三个函数体转发到 stubs.py 的桩（B、C 自测、D 调汇总脚本都用它）。
-D 就绪后：把三个函数体换成模块级导入转发，例如
-    from ..d_eval.evaluator import build_model, run_experiment, summarize
+当前状态：阶段 0 —— 三个函数体转发到 stubs.py 的桩（B、C 自测、A 自测评测器、D 调汇总脚本都用它）。
+A-8 完成后：把 build_model / run_experiment 的函数体换成模块级导入转发
+    from ..a_data.evaluator import build_model, run_experiment
+D 就绪后：把 summarize 的函数体换成 from ..d_eval.<模块> import summarize
 """
 
 from .model_api import Classifier

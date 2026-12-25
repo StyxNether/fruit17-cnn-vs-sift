@@ -6,11 +6,11 @@
 
 | 事项 | 状态 |
 |---|---|
-| 流程与分工 | 已完成（v2.0 一次成型）→ `大作业/题目17_分工与工作流程_v1.md` |
+| 流程与分工 | 已完成（v2.1 一次成型；A 写评测器、D 只收口）→ `大作业/题目17_分工与工作流程_v1.md` |
 | 阶段 0：目录骨架 | 已建（本目录） |
-| 阶段 0：契约类文档 | 已写好并按独立审查修订 → `docs/00`–`docs/05`（v3） |
+| 阶段 0：契约类文档 | 已写好并按独立审查修订 → `docs/00`–`docs/05`（v4 / v3） |
 | 阶段 0：接口签名文件 + 桩 | **已完成** → `src/interfaces/`（data_api / model_api / eval_api / stubs） |
-| 阶段 1：角色 A 的代码 | 进行中 → `docs/03_角色A_交接单.md` |
+| 阶段 1：角色 A 的代码（含统一评测器 A-8） | 进行中 → `docs/03_角色A_交接单.md` |
 | 全组确认 | **未完成** → `docs/00_全组工作规范.md` 第 10 节列了 10 项 |
 
 ## 本项目的约束范围
@@ -34,10 +34,10 @@
 |---|---|---|
 | `docs/` | 全组 | 契约与记录类文档 |
 | `src/interfaces/` | A（签名 + 桩）；D 在 `src/d_eval/` 写真实实现，`eval_api.py` 导入转发 | 三个接口的签名文件 + 桩 |
-| `src/a_data/` | A | 数据审计、去重、划分、增强、加载接口、自检脚本 |
+| `src/a_data/` | A | 数据审计、去重、划分、增强、加载接口、统一评测器、自检脚本 |
 | `src/b_cnn/` | B | CNN 路线 |
 | `src/c_siftsvm/` | C | SIFT+SVM 路线 |
-| `src/d_eval/` | D | 评测器 `run_experiment`、汇总 `summarize()`、图表 |
+| `src/d_eval/` | D | 汇总 `summarize()`、图表、指标校验与复现核验、打包脚本 |
 | `configs/` | B、C（调用前写入，`run_experiment` 只校验） | 每次运行的配置快照 |
 | `data/audit/` `data/splits/` `data/augmented/` | A | 审计报告、划分清单、增强训练集 |
 | `results/metrics/` | B、C（`run_experiment` 落盘） | 指标文件 |
