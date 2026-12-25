@@ -33,7 +33,7 @@
 | 目录 | 产出方 | 放什么 |
 |---|---|---|
 | `docs/` | 全组 | 契约与记录类文档 |
-| `src/interfaces/` | A（签名 + 桩）；D 在 `src/d_eval/` 写真实实现，`eval_api.py` 导入转发 | 三个接口的签名文件 + 桩 |
+| `src/interfaces/` | A（签名 + 桩）；`run_experiment` / `build_model` 的真实实现在 `src/a_data/evaluator.py`（A），`summarize()` 在 `src/d_eval/`（D），`eval_api.py` 导入转发 | 三个接口的签名文件 + 桩 |
 | `src/a_data/` | A | 数据审计、去重、划分、增强、加载接口、统一评测器、自检脚本 |
 | `src/b_cnn/` | B | CNN 路线 |
 | `src/c_siftsvm/` | C | SIFT+SVM 路线 |
