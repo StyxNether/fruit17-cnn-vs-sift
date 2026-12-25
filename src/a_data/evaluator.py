@@ -15,8 +15,8 @@
      一致）；没传则先确认这条路线当前的模型是桩（不是桩直接 ValueError），是桩才自动生成缺省配置
      ——仅用于桩冒烟
   3. 取训练 / 验证 / 测试三个样本列表（来源见 docs/01 第 2.4 节；n50 的测试集取 n50 清单）
-  4. 重复 REPEATS 次，每次新建模型：fit 计时 → predict(test) 计时；第 1 次另算（不计时）
-     验证集准确率、训练原图准确率、训练拟合集准确率
+  4. 重复 REPEATS 次，每次新建模型：fit 计时 → predict(test) 计时；模型用完即释放（不保留引用）；
+     第 1 次另算（不计时）验证集准确率、训练原图准确率；`aug` 组才另算训练拟合集准确率（只进日志）
   5. 耗时与内存取 3 次中位数，准确率取第 1 次；3 次 test_acc 极差 > REPRO_TOL 只告警
      （REPRO_FAIL），指标文件与日志照常写
   6. 写指标文件与日志；运行期间 stdout / stderr 换成 tee，模型打印与评测器的警告同时进控制台与日志；
@@ -69,7 +69,7 @@ SCAN_SEED = 101
 THREADS = 4
 SCHEMA_VERSION = 2
 RSS_INTERVAL_S = 0.1
-REPRO_TOL = 0.01
+REPRO_TOL = Fraction(1, 100)   # 3 次 test_acc 的极差超过它即判不可复现（精确的有理数 0.01）
 REPEATS = 3
 CONFIG_KEYS = ("route", "aug", "seed", "tag", "split_version")
 MODEL_CLASSES = {
@@ -96,6 +96,9 @@ _LEGAL_COMBOS_TEXT = (
     "（扫描实验 n30 / n50 的 seed 固定为 101）"
 )
 _DEFAULT_CONFIG_NOTE = "# 桩冒烟自动生成的缺省配置（正式实验的配置由调用方预写）"
+# 异常文本脱敏用：盘符绝对路径（含 repr 的 E:\\... 双反斜杠形式）与 UNC 路径 → 统一换掉
+_WIN_ABS_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s\"'<>|，。；：）)]*")
+_UNC_ABS_RE = re.compile(r"(?<![\\])\\\\[^\\/\s\"'<>,;|]+[\\/][^\\/\s\"'<>,;|]+[^\s\"'<>|]*")
 
 
 # ---------------------------------------------------------------------------------------
@@ -103,7 +106,8 @@ _DEFAULT_CONFIG_NOTE = "# 桩冒烟自动生成的缺省配置（正式实验的
 # ---------------------------------------------------------------------------------------
 def build_model(route: str, config: dict | None = None) -> Classifier:
     """route ∈ {'cnn', 'siftsvm'}；返回未训练的模型实例。
-    config 为该次运行的配置字典（键见 docs/00 第 2.3 节），None 表示用路线默认值。"""
+    config 为该次运行的配置字典（键见 docs/00 第 2.3 节），None 表示用路线默认值。
+    config 原样传入构造函数（None 也照传，由路线模型类按路线默认值处理）。"""
     if route not in ROUTES:
         raise ValueError(f"route 必须是 {ROUTES} 之一，收到 {route!r}")
     module_name, class_name = MODEL_CLASSES[route]
@@ -126,7 +130,7 @@ def build_model(route: str, config: dict | None = None) -> Classifier:
         raise ImportError(
             f"路线 {route} 的模型尚未交付（缺 类 {module_name}.{class_name}）；评测器不回退到桩"
         )
-    return cls() if config is None else cls(config)
+    return cls(config)
 
 
 # ---------------------------------------------------------------------------------------
@@ -292,16 +296,20 @@ def _check_config(
     for key, wanted in expected:  # route / aug / tag / split_version 按 str 比
         if str(cfg[key]) != wanted:
             raise ValueError(f"config {config_rel} 的 {key}={cfg[key]!r} 与入参不一致（应为 {wanted!r}）")
-    try:
-        seed_in_config = int(cfg["seed"])  # seed 按 int 比
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"config {config_rel} 的 seed={cfg['seed']!r} 不是整数") from exc
-    if seed_in_config != seed:
+    raw_seed = cfg["seed"]  # seed 必须是整数（不能是小数、字符串、布尔值）且等于入参
+    if isinstance(raw_seed, bool) or not isinstance(raw_seed, numbers.Integral):
+        raise ValueError(
+            f"config {config_rel} 的 seed={raw_seed!r} 必须是整数（不能是小数、字符串或布尔值）"
+        )
+    if int(raw_seed) != seed:
         raise ValueError(f"config {config_rel} 的 seed={cfg['seed']!r} 与入参 seed={seed} 不一致")
 
 
 def _probe_is_stub(route: str, config: dict | None) -> bool:
-    """构一个未训练的模型只为读 is_stub（日志起始行要写它）；模型对象随即丢弃。"""
+    """只有 config_path 为空（桩冒烟）时才用：先确认这条路线当前的模型确实是桩；模型对象随即丢弃。
+
+    config_path 已给出时不探测——正式运行的 is_stub 取实际重复运行用到的模型对象（不为此多造一个模型）。
+    """
     return bool(getattr(build_model(route, config), "is_stub", False))
 
 
@@ -594,12 +602,13 @@ def _log(log: _LogStream, text: str) -> None:
 
 
 def _scrub_paths(text: str) -> str:
-    """把 traceback 文本里的本机绝对路径换掉——日志是产物，不写本机路径。
+    """把异常文本与 traceback 里的本机绝对路径换掉——日志是产物，不写本机路径。
 
     1. 已知的三个根（项目根、输出根、数据根）→ <project> / <out_root> / <data_root>
        （大小写、斜杠方向不敏感）
-    2. traceback 里其余的绝对路径（调用方自己的脚本、第三方库）→ 只保留最后两级，前缀 <ext>
-    异常消息里的其它路径无法可靠识别，原样保留。
+    2. traceback 里其余的 `File "..."` 绝对路径 → 只保留最后两级，前缀 <ext>
+    3. 其余盘符绝对路径（含 repr 的 E:\\\\... 双反斜杠形式）与 UNC 路径（\\\\server\\share\\...）→ <abs_path>
+       （路径里带空格时只能清到第一个空白前，残留片段不再是绝对路径）
     """
     known_roots = ((PROJECT_ROOT, "<project>"), (out_root(), "<out_root>"), (data_root(), "<data_root>"))
     for base, placeholder in known_roots:
@@ -611,7 +620,9 @@ def _scrub_paths(text: str) -> str:
         parts = re.split(r"[\\/]", match.group(1))
         return "<ext>/" + "/".join(parts[-2:])
 
-    return re.sub(r'(?<=File ")((?:[A-Za-z]:)?[\\/][^"]*)(?=")', _shorten, text)
+    text = re.sub(r'(?<=File ")((?:[A-Za-z]:)?[\\/][^"]*)(?=")', _shorten, text)
+    text = _WIN_ABS_RE.sub("<abs_path>", text)
+    return _UNC_ABS_RE.sub("<abs_path>", text)
 
 
 def _write_json(path: Path, payload: dict) -> None:
@@ -633,59 +644,61 @@ def _run_repeats(
     seed: int,
     torch_mod,
     log: _LogStream,
+    want_fitset: bool,
 ) -> tuple[list, list, Any, Any]:
-    """重复 REPEATS 次：每次新建模型，fit 计时 → predict(test) 计时；第 1 次另算三项不计时准确率。
+    """重复 REPEATS 次：每次新建模型，fit 计时 → predict(test) 计时；第 1 次另算不计时的准确率。
 
-    返回 (每次重复的记录, 每次重复的模型对象, params, epochs)；params / epochs 取自第 1 次重复的模型。
+    want_fitset=True（aug 组）时第 1 次另算「传给 fit 的全部训练样本」上的准确率（只进日志）；noaug 组不算。
+    每次重复的模型用完即释放（不保留引用，只记下 is_stub 标志），下一轮的 RSS 峰值不会被上一轮的模型垫高。
+    返回 (每次重复的记录, 每次重复模型的 is_stub 标志, params, epochs)；params / epochs 取自第 1 次重复的模型。
     """
     repeats: list[_Repeat] = []
-    models: list[Any] = []
+    stub_flags: list[bool] = []
     params = epochs = None
     for index in range(REPEATS):
         model = build_model(route, copy.deepcopy(cfg))  # 每次新建模型；构造不计时
-        models.append(model)
-        # 传给 fit 的是列表副本：模型若原地打乱，下一次重复仍从固定顺序开始
-        train_time_s, peak_train = _time_fit(model, list(train), list(val), seed, torch_mod)
-        infer_s, peak_infer, raw_preds = _time_predict(model, list(test))
-        preds = _as_labels(raw_preds, len(test), "predict(test)")
-        test_correct = _count_correct(preds, test)
-        test_acc = test_correct / len(test)
-        peak_train_mb, peak_infer_mb = peak_train / 2**20, peak_infer / 2**20
-        infer_ms_per_img = infer_s / len(test) * 1000
-        line = (
-            f"repeat {index + 1}/{REPEATS} train_time_s={train_time_s} "
-            f"infer_ms_per_img={infer_ms_per_img} peak_train_mb={peak_train_mb} "
-            f"peak_infer_mb={peak_infer_mb} test_acc={test_acc}"
-        )
-        extra: dict[str, float] = {}
-        if index == 0:
-            # 只有第 1 次重复算这三项，都不计时
-            _, val_acc = _predict_untimed(model, val, "predict(val)")
-            _, train_acc_orig = _predict_untimed(model, train_orig, "predict(train_orig)")
-            _, train_acc_fitset = _predict_untimed(model, train, "predict(train_fitset)")
-            params, epochs = _read_meta(model)
-            extra = {
-                "val_acc": val_acc,
-                "train_acc_orig": train_acc_orig,
-                "train_acc_fitset": train_acc_fitset,
-            }
-            line += (
-                f" val_acc={val_acc} train_acc_orig={train_acc_orig} "
-                f"train_acc_fitset={train_acc_fitset}"
+        try:
+            # 传给 fit 的是列表副本：模型若原地打乱，下一次重复仍从固定顺序开始
+            train_time_s, peak_train = _time_fit(model, list(train), list(val), seed, torch_mod)
+            infer_s, peak_infer, raw_preds = _time_predict(model, list(test))
+            preds = _as_labels(raw_preds, len(test), "predict(test)")
+            test_correct = _count_correct(preds, test)
+            test_acc = test_correct / len(test)
+            peak_train_mb, peak_infer_mb = peak_train / 2**20, peak_infer / 2**20
+            infer_ms_per_img = infer_s / len(test) * 1000
+            line = (
+                f"repeat {index + 1}/{REPEATS} train_time_s={train_time_s} "
+                f"infer_ms_per_img={infer_ms_per_img} peak_train_mb={peak_train_mb} "
+                f"peak_infer_mb={peak_infer_mb} test_acc={test_acc}"
             )
-        _log(log, line)
-        repeats.append(
-            _Repeat(
-                train_time_s=train_time_s,
-                infer_ms_per_img=infer_ms_per_img,
-                peak_train_mb=peak_train_mb,
-                peak_infer_mb=peak_infer_mb,
-                test_correct=test_correct,
-                test_acc=test_acc,
-                **extra,
+            extra: dict[str, float] = {}
+            if index == 0:
+                # 只有第 1 次重复算这些，都不计时；fitset 只对 aug 组算（docs/02 第 1 节）
+                _, val_acc = _predict_untimed(model, val, "predict(val)")
+                _, train_acc_orig = _predict_untimed(model, train_orig, "predict(train_orig)")
+                extra = {"val_acc": val_acc, "train_acc_orig": train_acc_orig}
+                line += f" val_acc={val_acc} train_acc_orig={train_acc_orig}"
+                if want_fitset:
+                    _, train_acc_fitset = _predict_untimed(model, train, "predict(train_fitset)")
+                    extra["train_acc_fitset"] = train_acc_fitset
+                    line += f" train_acc_fitset={train_acc_fitset}"
+                params, epochs = _read_meta(model)
+            _log(log, line)
+            repeats.append(
+                _Repeat(
+                    train_time_s=train_time_s,
+                    infer_ms_per_img=infer_ms_per_img,
+                    peak_train_mb=peak_train_mb,
+                    peak_infer_mb=peak_infer_mb,
+                    test_correct=test_correct,
+                    test_acc=test_acc,
+                    **extra,
+                )
             )
-        )
-    return repeats, models, params, epochs
+            stub_flags.append(bool(getattr(model, "is_stub", False)))
+        finally:
+            del model  # 用完即释放：不保留旧模型，免得上一次的内存计入下一轮的 RSS 峰值
+    return repeats, stub_flags, params, epochs
 
 
 # ---------------------------------------------------------------------------------------
@@ -722,8 +735,8 @@ def run_experiment(
     # ---- 预检（失败直接抛出，不建日志、不写指标）----
     if config_path is None:
         # 缺省自动生成仅用于桩冒烟：先确认这条路线当前的模型确实是桩
-        is_stub = _probe_is_stub(route, None)
-        if not is_stub:
+        is_stub_hint: bool | None = _probe_is_stub(route, None)
+        if not is_stub_hint:
             raise ValueError(
                 f"未传 config_path，但路线 {route} 当前的模型不是桩：正式实验必须由调用方预写 "
                 f"configs/{name}.yaml 并作为 config_path 传入（run_experiment 只校验、不回写）；"
@@ -734,7 +747,7 @@ def run_experiment(
         config_file, config_rel = _resolve_config(config_path, root)
         cfg = _read_config(config_file, config_rel)
         _check_config(cfg, config_rel, route, aug, seed, tag, split_version)
-        is_stub = _probe_is_stub(route, copy.deepcopy(cfg))
+        is_stub_hint = None  # 不再额外构造探针模型：is_stub 取实际重复运行用到的模型对象
     train, val, test, train_orig = _load_datasets(aug, tag, n)
 
     # ---- 运行（日志只追加）----
@@ -753,7 +766,7 @@ def run_experiment(
             log,
             f'{started.isoformat(timespec="seconds")} START name={name} route={route} aug={aug} '
             f'tag="{tag}" seed={seed} split_version={split_version} config={config_rel} '
-            f"is_stub={str(is_stub).lower()}",
+            f"is_stub={'pending' if is_stub_hint is None else str(is_stub_hint).lower()}",
         )
         _log(log, f"n_train={len(train)} n_val={len(val)} n_test={len(test)}")
         _log(log, f"env={env} threads={THREADS}")
@@ -765,9 +778,11 @@ def run_experiment(
                 contextlib.redirect_stdout(_Tee(sys.stdout, log)),
                 contextlib.redirect_stderr(_Tee(sys.stderr, log)),
             ):
-                repeats, models, params, epochs = _run_repeats(
-                    route, cfg, train, val, test, train_orig, seed, torch_mod, log
+                repeats, stub_flags, params, epochs = _run_repeats(
+                    route, cfg, train, val, test, train_orig, seed, torch_mod, log,
+                    want_fitset=(aug == "aug"),
                 )
+                is_stub = any(stub_flags)
 
                 first = repeats[0]
                 train_time_s = statistics.median([r.train_time_s for r in repeats])
@@ -776,12 +791,12 @@ def run_experiment(
                 _log(
                     log,
                     f"median train_time_s={train_time_s} infer_ms_per_img={infer_ms_per_img} "
-                    f"peak_rss_mb={peak_rss_mb}",
+                    f"peak_rss_mb={peak_rss_mb} is_stub={str(is_stub).lower()}",
                 )
 
                 # 可复现性：3 次 test_acc 的极差 > REPRO_TOL 只告警（stderr + 日志），不中断
                 spread = _accuracy_spread([r.test_correct for r in repeats], len(test))
-                verdict = "REPRO_FAIL" if spread > Fraction(REPRO_TOL) else "REPRO_OK"
+                verdict = "REPRO_FAIL" if spread > REPRO_TOL else "REPRO_OK"
                 test_accs = [r.test_acc for r in repeats]
                 _log(
                     log,
@@ -790,12 +805,11 @@ def run_experiment(
                 )
                 if verdict == "REPRO_FAIL":
                     print(
-                        f"[eval] WARNING 3 次 test_acc 的极差 {float(spread)} 超过 {REPRO_TOL}"
+                        f"[eval] WARNING 3 次 test_acc 的极差 {float(spread)} 超过 {float(REPRO_TOL)}"
                         f"（判不可复现）；指标文件照常写出：{metrics_rel}",
                         file=sys.stderr,
                     )
 
-                is_stub = is_stub or any(bool(getattr(m, "is_stub", False)) for m in models)
                 _log(log, f"params={params} epochs={epochs}")
                 metrics = {
                     "schema_version": SCHEMA_VERSION,

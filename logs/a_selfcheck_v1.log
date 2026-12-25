@@ -1,8 +1,8 @@
-[selfcheck] 2026-12-26T02:01:55+08:00 开始于 题目17_项目
+[selfcheck] 2026-12-26T02:32:38+08:00 开始于 题目17_项目
 [selfcheck] 环境 Python 3.13.13 / numpy 2.5.1 / opencv 5.1.0 / torch 2.15.0+cpu / Pillow 12.3.0
 [selfcheck] ok   1/9 主划分三集合文件级无交集（train 200 / val 150 / test 96）
 [selfcheck] ok   2/9 每类训练数落在 30–50（本配置为 40）（apple 40 / banana 40 / grape 40 / orange 40 / pear 40）
-[selfcheck] ok   3/9 坏图数 = 0（原图 1306 张 / 增强图 2400 张，全部完整解码）
+[selfcheck] ok   3/9 坏图数 = 0（原图 1306 张 / 增强图 2400 张（三份清单各 800 条，文件齐全），全部完整解码）
 [selfcheck] ok   4/9 重复图已处理且有记录（exact 2009 对 / near 580 对 / 295 组 / 剔除 860 张）
 [selfcheck]          主划分 446 行 = 原始 .jpg 1306 个 − 剔除 860 张；每组至多 1 张进入主划分且是文件名最小的一张；主划分内 SHA-256 两两不同
 [selfcheck] ok   5/9 增强只作用于训练集（val / test 共 246 张，全是原图且不在增强清单里；三份清单各 800 行、全部 train；load_train('both') 200 + 800 = 1000 张）

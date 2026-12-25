@@ -375,7 +375,8 @@ def check_train_per_class() -> tuple[bool, str]:
 
 
 def check_no_bad_images() -> tuple[bool, str]:
-    """3. 坏图数 = 0：scan_available 把全部原图各完整解码一次（有坏图会抛异常）；再用 PIL 完整解码全部增强图。"""
+    """3. 坏图数 = 0：scan_available 把全部原图各完整解码一次（有坏图会抛异常）；增强图数量须等于
+    三份清单的期望（3 × 800 = 2400 张）、每条清单 relpath 的文件都存在，再逐张用 PIL 完整解码。"""
     problems: list[str] = []
     n_original = 0
     try:
@@ -388,6 +389,26 @@ def check_no_bad_images() -> tuple[bool, str]:
         if aug_dir.is_dir()
         else []
     )
+    expected_count = len(augment.STRATEGIES) * AUG_ROWS  # 3 × 800 = 2400
+    if len(aug_images) != expected_count:
+        problems.append(
+            f"增强图 {len(aug_images)} 张，应为 {expected_count} 张（{len(augment.STRATEGIES)} 份清单 × {AUG_ROWS} 行）"
+        )
+    missing: list[str] = []
+    for strategy in augment.STRATEGIES:
+        manifest = loader.aug_manifest_path(strategy)
+        try:
+            rows = _read_manifest(manifest, HINT_AUG)
+        except (OSError, ValueError) as exc:
+            problems.append(f"增强清单：{exc}")
+            continue
+        if len(rows) != AUG_ROWS:
+            problems.append(f"{manifest.name} 有 {len(rows)} 行，应为 {AUG_ROWS} 行")
+        for row in rows:
+            if not (_common.data_root() / row.relpath).is_file():
+                missing.append(row.relpath)
+    if missing:
+        problems.append(f"三份增强清单里有 {len(missing)} 条 relpath 的文件不存在，例如 {missing[:3]}")
     bad: list[str] = []
     for path in aug_images:
         try:
@@ -399,7 +420,7 @@ def check_no_bad_images() -> tuple[bool, str]:
         problems.append(f"增强图有 {len(bad)} 张无法解码：{'、'.join(bad[:5])}")
     if problems:
         return False, _problems_text(problems)
-    return True, f"原图 {n_original} 张 / 增强图 {len(aug_images)} 张，全部完整解码"
+    return True, f"原图 {n_original} 张 / 增强图 {len(aug_images)} 张（三份清单各 {AUG_ROWS} 条，文件齐全），全部完整解码"
 
 
 # ---------------------------------------------------------------- 第 4 条
