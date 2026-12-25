@@ -724,7 +724,7 @@ def write_report(
     )
     add("- 单个方向的判定依次是：")
     add(
-        f"  1. 匹配：SIFT 特征（遮掉底部 {int((1 - WATERMARK_BOTTOM) * 100)}% 水印条，每张唯一图只算一次并缓存）+ "
+        f"  1. 匹配：SIFT 特征（遮掉底部 {round((1 - WATERMARK_BOTTOM) * 100)}% 水印条，即灰度行号 >= int(h × {WATERMARK_BOTTOM}) 的行；每张唯一图只算一次并缓存）+ "
         f"`BFMatcher(NORM_L2)` 的 Lowe 比值测试（{RATIO}）；匹配点 < {MIN_GOOD_T2} 记 `few_matches`。"
     )
     add(
