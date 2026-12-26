@@ -1,0 +1,24 @@
+# SIFT+SVM 路线 · 增强（both） · 主实验 · seed 101
+route: siftsvm
+aug: aug
+seed: 101
+tag: ""
+split_version: v1
+# ---- 路线超参（与 noaug 组保持一致，只改训练数据来源）----
+nfeatures: 500
+contrast_threshold: 0.01
+edge_threshold: 10.0
+sigma: 1.6
+root_sift: true
+vocab_size: 64
+max_vocab_descriptors: 100000
+kmeans_n_init: 3
+encoding: vlad
+tfidf: true
+vlad_intra_norm: true
+vlad_pca_dim: 0
+scaler: false
+svm_kernel: rbf
+svm_C: 10.0
+svm_gamma: scale
+class_weight: null
