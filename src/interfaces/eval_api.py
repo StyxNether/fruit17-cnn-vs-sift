@@ -8,7 +8,8 @@ summarize 的真实实现在 src/d_eval/（D）。
 当前状态：阶段 1 —— build_model / run_experiment 已是模块级导入转发
     from ..a_data.evaluator import build_model, run_experiment（A-8，真实评测器；
     路线模型未交付时 build_model 抛 ImportError，不再回退到桩）。
-  summarize 仍转发到 stubs.py 的桩，等 D 就绪后换成 from ..d_eval.<模块> import summarize。
+  summarize 已由 D 的 src.d_eval 实现（2c 备料完成后）：本函数只做零参转发，
+  签名保持不变，见 docs/01 第 2.3 节。
 """
 
 from ..a_data.evaluator import build_model, run_experiment
@@ -23,6 +24,6 @@ def summarize() -> None:
       results/tables/boundary_v1.csv / .md （样本量扫描）
       results/tables/ablation_v1.csv / .md （增强消融 geo / appear）
     指标文件里 is_stub == true 的一律跳过并在表里标注。"""
-    from .stubs import summarize as _stub
+    from ..d_eval.summarize import summarize as _summarize
 
-    return _stub()
+    return _summarize()
